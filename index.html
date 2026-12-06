@@ -1287,16 +1287,24 @@ window.__NOWPAY_DATA__ = {"fees_5m":[{"min":1,"max":600,"fee":20},{"min":601,"ma
   }
 
   /* ---------------- Section renderers (content blocks inside a topic) ---------------- */
+  function renderLinkedItem(item){
+    const text = item && typeof item === "object" ? esc(item.text) : esc(item);
+    const url = item && typeof item === "object" ? String(item.url || "").trim() : "";
+    if(/^https?:\/\/\S+$/i.test(url)){
+      return el("a",{href:url,target:"_blank",rel:"noopener noreferrer",style:"color:var(--teal);text-decoration:underline;text-underline-offset:2px;"},text);
+    }
+    return document.createTextNode(text);
+  }
   const renderers = {
     overview(sec){ return el("div",{class:"block block-overview"}, el("p",null, sec.text)); },
     steps(sec){
       const list = el("div",{class:"step-cards"});
-      sec.items.forEach((it,i)=> list.appendChild(el("div",{class:"step-card"}, el("span",{class:"step-num"}, String(i+1)), el("span",{class:"step-text"}, it))));
+      sec.items.forEach((it,i)=> list.appendChild(el("div",{class:"step-card"}, el("span",{class:"step-num"}, String(i+1)), el("span",{class:"step-text"}, renderLinkedItem(it)))));
       return el("div",{class:"block"}, sec.title ? el("h4",{class:"block-title"}, sec.title):null, list);
     },
     list(sec){
       const ul = el("ul",{class:"bul-list"});
-      sec.items.forEach(it => ul.appendChild(el("li",null, it)));
+      sec.items.forEach(it => ul.appendChild(el("li",null, renderLinkedItem(it))));
       return el("div",{class:"block"}, sec.title ? el("h4",{class:"block-title"}, sec.title):null, ul);
     },
     statuses(sec){
@@ -1309,7 +1317,7 @@ window.__NOWPAY_DATA__ = {"fees_5m":[{"min":1,"max":600,"fee":20},{"min":601,"ma
       (sec.items||[]).forEach(it => {
         const cid = "chk-"+Math.random().toString(36).slice(2,9);
         const cb = el("input",{type:"checkbox", id:cid, class:"chk-box"});
-        const li = el("li",null, cb, el("label",{for:cid, class:"chk-label"}, it));
+        const li = el("li",null, cb, el("label",{for:cid, class:"chk-label"}, renderLinkedItem(it)));
         cb.addEventListener("change", ()=> li.classList.toggle("checked", cb.checked));
         ul.appendChild(li);
       });
@@ -1319,7 +1327,7 @@ window.__NOWPAY_DATA__ = {"fees_5m":[{"min":1,"max":600,"fee":20},{"min":601,"ma
     },
     notes(sec){
       const ul = el("ul",{class:"bul-list"});
-      sec.items.forEach(it => ul.appendChild(el("li",null, it)));
+      sec.items.forEach(it => ul.appendChild(el("li",null, renderLinkedItem(it))));
       return el("div",{class:"block callout callout-note"},
         el("div",{class:"callout-head"}, el("span",{class:"callout-badge badge-note"},"📌"), sec.title||"ملاحظة هامة"),
         ul);
