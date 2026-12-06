@@ -2031,14 +2031,22 @@ window.__NOWPAY_DATA__ = {"fees_5m":[{"min":1,"max":600,"fee":20},{"min":601,"ma
       return n.replace(/\b[a-z]{4,}\b/g, w=>w.charAt(0).toUpperCase()+w.slice(1));
     }
     const out = {overview:"", ps:{instr:[], entries:[]}, hr:{req:[], entries:[]}};
+    const urlByName = {};
     t.sections.forEach(sec=>{
       if(sec.type === "overview"){ out.overview = sec.text || ""; return; }
       if(!Array.isArray(sec.items) || (sec.type !== "list" && sec.type !== "notes")) return;
       const lines = [];
       sec.items.forEach(it=>{
-        /* Inline editor may store linked list entries as {text, url}; parse their text, not "[object Object]". */
+        /* Linked list items carry {text,url}; retain URL for the matching company chip. */
         const raw = it && typeof it === "object" ? (it.text || "") : it;
-        String(raw).split(/\n/).forEach(l=>{ l = l.trim(); if(l) lines.push(l); });
+        const itemUrl = it && typeof it === "object" ? String(it.url || "").trim() : "";
+        String(raw).split(/\n/).forEach(l=>{
+          l = l.trim();
+          if(l){
+            lines.push(l);
+            if(/^https?:\/\/\S+$/i.test(itemUrl)) urlByName[mbNorm(l)] = itemUrl;
+          }
+        });
       });
       if(!lines.length) return;
       const isHr = lines.some(l=>/^الشركات\s*[:：]/.test(l));
@@ -2048,7 +2056,7 @@ window.__NOWPAY_DATA__ = {"fees_5m":[{"min":1,"max":600,"fee":20},{"min":601,"ma
           if(m){
             let parts = m[1].split(/\s*[\/،,]\s*/);
             if(parts.length === 1) parts = m[1].split(/\s*-\s*/);
-            parts.forEach(p=>{ p = pretty(p); if(p) out.hr.entries.push({name:p, group:null}); });
+            parts.forEach(p=>{ p = pretty(p); if(p) out.hr.entries.push({name:p, group:null, url:urlByName[mbNorm(p)] || ""}); });
             return;
           }
           if(/^متطلبات/.test(l)) return;
@@ -2060,7 +2068,7 @@ window.__NOWPAY_DATA__ = {"fees_5m":[{"min":1,"max":600,"fee":20},{"min":601,"ma
           if(/[\u0600-\u06FF]/.test(l)){ out.ps.instr.push(l); return; }
           const g = l.match(/^[:：\s]*(.+?)\s+contains\s*[:：]?\s*$/i);
           if(g){ group = pretty(g[1]); return; }
-          l.split("/").forEach(p=>{ p = pretty(p); if(p) out.ps.entries.push({name:p, group:group}); });
+          l.split("/").forEach(p=>{ p = pretty(p); if(p) out.ps.entries.push({name:p, group:group, url:urlByName[mbNorm(p)] || ""}); });
         });
       }
     });
@@ -2101,7 +2109,10 @@ window.__NOWPAY_DATA__ = {"fees_5m":[{"min":1,"max":600,"fee":20},{"min":601,"ma
 
     const refs = [];
     function chip(entry, m){
-      const nameNode = el("span",null, entry.name);
+      const safeUrl = /^https?:\/\/\S+$/i.test(String(entry.url || "").trim()) ? String(entry.url).trim() : "";
+      const nameNode = safeUrl
+        ? el("a",{href:safeUrl,target:"_blank",rel:"noopener noreferrer",class:"mb-company-link","aria-label":"فتح "+entry.name}, entry.name)
+        : el("span",null, entry.name);
       const node = el("li",{class:"mb-chip"}, nameNode);
       const base = mbNorm(entry.name+" "+(entry.group||""));
       refs.push({node:node, nameNode:nameNode, name:entry.name, method:m.key, hay: base+mbNorm(mbAliasText(base))});
