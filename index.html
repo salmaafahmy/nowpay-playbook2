@@ -2035,7 +2035,11 @@ window.__NOWPAY_DATA__ = {"fees_5m":[{"min":1,"max":600,"fee":20},{"min":601,"ma
       if(sec.type === "overview"){ out.overview = sec.text || ""; return; }
       if(!Array.isArray(sec.items) || (sec.type !== "list" && sec.type !== "notes")) return;
       const lines = [];
-      sec.items.forEach(it=> String(it).split(/\n/).forEach(l=>{ l = l.trim(); if(l) lines.push(l); }));
+      sec.items.forEach(it=>{
+        /* Inline editor may store linked list entries as {text, url}; parse their text, not "[object Object]". */
+        const raw = it && typeof it === "object" ? (it.text || "") : it;
+        String(raw).split(/\n/).forEach(l=>{ l = l.trim(); if(l) lines.push(l); });
+      });
       if(!lines.length) return;
       const isHr = lines.some(l=>/^الشركات\s*[:：]/.test(l));
       if(isHr){
