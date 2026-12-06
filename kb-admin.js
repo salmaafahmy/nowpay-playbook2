@@ -419,6 +419,23 @@
   }
   function itemInputs(type, base){
     var defs = ITEM_DEFS[type], inputs = [], nodes = [];
+    /* List-like items keep their original plain-text format unless a URL is supplied. */
+    if(STRING_ITEM_TYPES.indexOf(type) >= 0 && type !== "videos"){
+      var textValue = base && typeof base === "object" ? base.text : base;
+      var urlValue = base && typeof base === "object" ? base.url : "";
+      var textIn = h("textarea", {class:"kb-textarea", rows:"4", value:textValue || ""});
+      var urlIn = h("input", {class:"kb-input", type:"url", dir:"ltr", value:urlValue || "", placeholder:"https://example.com"});
+      nodes.push(field("النص", textIn));
+      nodes.push(field("Link URL (اختياري)", urlIn, "سيظهر النص كرابط قابل للضغط. اتركي الحقل فارغاً إذا لم تحتاجي رابطاً."));
+      function collectLinked(){
+        var text = textIn.value.replace(/\s+$/g, "");
+        var url = urlIn.value.trim();
+        if(url && !isHttp(url)) throw new Error("الرابط لازم يبدأ بـ http:// أو https://");
+        if(!text.trim()) throw new Error("حقل النص مطلوب.");
+        return url ? {text:text, url:url} : text;
+      }
+      return {nodes:nodes, inputs:[textIn,urlIn], collect:collectLinked};
+    }
     defs.forEach(function(df){
       var cur = df.k === null ? base : base[df.k];
       if(df.list) cur = (cur || []).join("\n");
@@ -444,7 +461,10 @@
     return { nodes:nodes, inputs:inputs, collect:collect };
   }
   function itemIsEmpty(type, it){
-    if(STRING_ITEM_TYPES.indexOf(type) >= 0) return !String(it || "").trim();
+    if(STRING_ITEM_TYPES.indexOf(type) >= 0){
+      var value = it && typeof it === "object" ? it.text : it;
+      return !String(value || "").trim();
+    }
     var df = ITEM_DEFS[type][0];
     return !String(it[df.k] || "").trim();
   }
@@ -454,7 +474,9 @@
     var t = findTopic(topicId);
     if(!t || !t.sections[secIdx]) return toast("تعذر العثور على القسم. حدّث الصفحة.", "err");
     var sec = t.sections[secIdx], type = sec.type, isNew = itemIdx < 0;
-    var base = isNew ? blankItem(type) : clone(sec.items[itemIdx]);
+    var baseRaw = isNew ? blankItem(type) : clone(sec.items[itemIdx]);
+    var base = baseRaw;
+    if(!isNew && STRING_ITEM_TYPES.indexOf(type) >= 0 && type !== "videos" && typeof baseRaw === "string") base = {text:baseRaw, url:""};
     var ui = itemInputs(type, base);
     var body = h("div", null, ui.nodes);
     openForm((isNew ? "إضافة عنصر — " : "تعديل عنصر — ") + (SECTION_TYPES[type] || type) + (sec.title ? " · " + trunc(sec.title, 40) : ""), body, {
@@ -463,12 +485,12 @@
         if(itemIsEmpty(type, next)) throw new Error("الحقل «" + ITEM_DEFS[type][0].label + "» مطلوب.");
         if(type === "faq" && !String(next.a || "").trim()) throw new Error("الإجابة مطلوبة.");
         if(type === "link_cards" && !isHttp(next.url)) throw new Error("الرابط مطلوب ويجب أن يبدأ بـ http:// أو https://");
-        if(!isNew && deepEq(next, base)) throw new Error("لم يتم تغيير أي شيء.");
+        if(!isNew && deepEq(next, baseRaw)) throw new Error("لم يتم تغيير أي شيء.");
         return mutateTopic(topicId, function(topic){
           var s = topic.sections[secIdx];
           if(!s || s.type !== type || !isArr(s.items)) throw conflict("تم تغيير هذا القسم من شخص آخر. حدّث الصفحة وحاول مرة أخرى.");
           if(isNew){ s.items.push(next); return; }
-          if(!deepEq(s.items[itemIdx], base)){
+          if(!deepEq(s.items[itemIdx], baseRaw)){
             if(deepEq(s.items[itemIdx], next)) return;
             throw conflict("تم تعديل هذا العنصر من شخص آخر. أغلق النافذة وحدّث الصفحة ثم أعد المحاولة.");
           }
